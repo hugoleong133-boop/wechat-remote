@@ -1,0 +1,34 @@
+name: build ios app
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.24.5'
+      - name: Scaffold ios project
+        run: |
+          flutter create --platforms=ios --org com.hugo --project-name wechat_remote /tmp/app
+          cp -R /tmp/app/ios .
+      - name: Pub get
+        run: flutter pub get
+      - name: Build ios
+        run: flutter build ios --release --no-codesign
+      - name: Package ipa
+        run: |
+          set -e
+          rm -rf /tmp/Payload && mkdir -p /tmp/Payload
+          cp -R build/ios/iphoneos/Runner.app /tmp/Payload/
+          pushd /tmp
+          zip -qry "$GITHUB_WORKSPACE/wechat-remote-unsigned.ipa" Payload
+          popd
+          ls -la *.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wechat-remote-ipa
+          path: wechat-remote-unsigned.ipa
